@@ -25,6 +25,11 @@ final class Ui {
         return (int) (v * c.getResources().getDisplayMetrics().density);
     }
 
+    /** Shrinks a form dialog while typing, so its save button is not hidden behind the keyboard. */
+    static void keepButtonsAboveKeyboard(android.app.AlertDialog d) {
+        d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+    }
+
     static TextView label(Context c, LinearLayout box, String s) {
         TextView l = new TextView(c);
         l.setText(s);

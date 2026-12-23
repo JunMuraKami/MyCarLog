@@ -278,6 +278,7 @@ public class LogActivity extends ThemedActivity {
                 })
                 .show());
         final AlertDialog dlg = d.create();
+        Ui.keepButtonsAboveKeyboard(dlg);
         dlg.show();
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             try {

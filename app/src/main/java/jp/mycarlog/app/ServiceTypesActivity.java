@@ -118,6 +118,7 @@ public class ServiceTypesActivity extends ThemedActivity {
                     .show());
         }
         final AlertDialog dlg = d.create();
+        Ui.keepButtonsAboveKeyboard(dlg);
         dlg.show();
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(x -> {
             String n = fixed ? edit.name : name.getText().toString().trim();

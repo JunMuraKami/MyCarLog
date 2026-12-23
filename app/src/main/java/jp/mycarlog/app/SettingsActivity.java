@@ -311,6 +311,7 @@ public class SettingsActivity extends ThemedActivity {
         hint.setText("ドラッグで移動、ピンチで拡大・縮小");
         hint.setTextSize(12);
         hint.setPadding(0, dp(8), 0, dp(4));
+        hint.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
         box.addView(hint);
         new AlertDialog.Builder(this).setTitle("正方形に切り取り").setView(box)
                 .setNegativeButton("キャンセル", null)
@@ -448,6 +449,7 @@ public class SettingsActivity extends ThemedActivity {
                     })
                     .show());
         final AlertDialog dlg = d.create();
+        Ui.keepButtonsAboveKeyboard(dlg);
         dlg.show();
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(x -> {
             String n = name.getText().toString().trim();
