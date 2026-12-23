@@ -34,13 +34,17 @@ public final class Reminder {
                 AlarmManager.INTERVAL_DAY, pi);
     }
 
+    /** Removes a posted reminder once nothing is due any more. */
+    static void clear(Context c) {
+        c.getSystemService(NotificationManager.class).cancel(NOTIFY_ID);
+    }
+
     /** Post (or clear) the reminder notification. Returns the number of items due. */
     public static int check(Context c) {
         Store store = new Store(c);
         List<String> lines = new ArrayList<>();
         for (Store.Due d : store.alerts(LocalDate.now()))
-            lines.add(d.vehicle.name + "の" + d.s.label()
-                    + (d.level == 2 ? "の期限が過ぎています" : "が近づいています"));
+            lines.add(d.title());
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (lines.isEmpty()) {
             nm.cancel(NOTIFY_ID);

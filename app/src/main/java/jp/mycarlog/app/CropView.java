@@ -108,6 +108,7 @@ final class CropView extends View {
     /** The picture inside the square window, as a 256 x 256 bitmap. */
     Bitmap result() {
         Bitmap out = Bitmap.createBitmap(OUTPUT, OUTPUT, Bitmap.Config.ARGB_8888);
+        out.eraseColor(Color.WHITE); // JPEG has no alpha; transparent areas would turn black
         Canvas c = new Canvas(out);
         Matrix mm = new Matrix(m);
         mm.postTranslate(-crop.left, -crop.top);

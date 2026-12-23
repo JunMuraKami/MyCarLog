@@ -22,8 +22,6 @@ import java.io.InputStream;
 
 /** Round vehicle icons. The photo is stored in the vehicle record as a small base64 JPEG. */
 final class Avatar {
-    private static final int STORED_SIZE = 256;
-
     /** Preset icons offered when a vehicle has no photo. */
     static final String[] ICON_IDS = {"sedan", "hatch", "sports", "wagon", "suv", "van", "truck", "kei"};
     private static final int[] ICON_RES = {R.drawable.ic_car_sedan, R.drawable.ic_car_hatch,

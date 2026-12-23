@@ -157,6 +157,9 @@ public final class Updater {
             return;
         }
         final Context c = a.getApplicationContext();
+        java.io.File[] old = c.getExternalFilesDir(null) == null ? null
+                : c.getExternalFilesDir(null).listFiles((dir, name) -> name.endsWith(".apk"));
+        if (old != null) for (java.io.File f : old) f.delete(); // earlier updates
         final DownloadManager dm = (DownloadManager) c.getSystemService(Context.DOWNLOAD_SERVICE);
         DownloadManager.Request r = new DownloadManager.Request(Uri.parse(info.url))
                 .setTitle("MyCarLog " + info.version)

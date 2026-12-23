@@ -2,28 +2,22 @@ package jp.mycarlog.app;
 
 import android.Manifest;
 
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
-import android.text.InputType;
 import android.view.Gravity;
-import android.view.Menu;
-import android.view.MenuItem;
 import android.view.View;
 import android.widget.*;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.Consumer;
 
 /** Home: reminders for all vehicles, vehicle picker, and the selected vehicle's summary. */
 public class MainActivity extends ThemedActivity {
-    private static final int MENU_SETTINGS = 1;
     private int RED, ORANGE, GRAY, TEXT;
 
     private Store store;
@@ -90,34 +84,11 @@ public class MainActivity extends ThemedActivity {
         startActivity(new Intent(this, LogActivity.class).putExtra(LogActivity.EXTRA_MODE, mode));
     }
 
-    // ---- menu: vehicle management ----
-
-    @Override public boolean onCreateOptionsMenu(Menu m) {
-        m.add(0, MENU_SETTINGS, 0, "設定")
-                .setIcon(R.drawable.ic_settings)
-                .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
-        return true;
-    }
-
-    @Override public boolean onOptionsItemSelected(MenuItem item) {
-        switch (item.getItemId()) {
-            case MENU_SETTINGS:
-                startActivity(new Intent(this, SettingsActivity.class));
-                return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
-
     // ---- rendering ----
 
     private void setNoticesCollapsed(boolean c) {
         getSharedPreferences("ui", MODE_PRIVATE).edit().putBoolean("noticesCollapsed", c).apply();
         render();
-    }
-
-    private String noticeTitle(Store.Due d) {
-        return d.vehicle.name + "の" + d.s.label()
-                + (d.level == 2 ? "の期限が過ぎています" : "が近づいています");
     }
 
     private void addNotice(String title, String detail, int fg, int bgc, Runnable tap) {
@@ -142,12 +113,12 @@ public class MainActivity extends ThemedActivity {
 
     private void render() {
         store = new Store(this);
-        invalidateOptionsMenu();
         content.removeAllViews();
 
         // ---- notices: update + reminders, collapsible into one small bar ----
         final Updater.Info upd = Updater.cached(this);
         final List<Store.Due> alerts = store.alerts(LocalDate.now());
+        if (alerts.isEmpty()) Reminder.clear(this);
         final int total = alerts.size() + (upd != null ? 1 : 0);
         boolean collapsed = total >= 2
                 && getSharedPreferences("ui", MODE_PRIVATE).getBoolean("noticesCollapsed", false);
@@ -156,7 +127,7 @@ public class MainActivity extends ThemedActivity {
             int fg, bgc;
             if (!alerts.isEmpty()) {
                 Store.Due d = alerts.get(0);
-                first = noticeTitle(d);
+                first = d.title();
                 fg = d.level == 2 ? RED : ORANGE;
                 bgc = d.level == 2 ? pal.redBg : pal.orangeBg;
             } else {
@@ -193,7 +164,7 @@ public class MainActivity extends ThemedActivity {
                 addNotice("新しいバージョン " + upd.version + " があります", "タップして更新",
                         pal.accent, pal.accentBg, () -> Updater.prompt(this, upd));
             for (final Store.Due d : alerts)
-                addNotice(noticeTitle(d), d.detail, d.level == 2 ? RED : ORANGE,
+                addNotice(d.title(), d.detail, d.level == 2 ? RED : ORANGE,
                         d.level == 2 ? pal.redBg : pal.orangeBg, () -> {
                             store.select(d.vehicle.id);
                             render();

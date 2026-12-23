@@ -49,7 +49,7 @@ public class Service {
     public static Service fromJson(JSONObject o) throws JSONException {
         Service s = new Service();
         s.vehicle = o.optString("vehicle", null);
-        s.date = o.getString("date");
+        s.date = LocalDate.parse(o.getString("date")).toString(); // throws if malformed
         s.odo = o.getDouble("odo");
         s.type = o.getString("type");
         s.cost = o.optDouble("cost", 0);

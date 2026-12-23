@@ -14,7 +14,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import android.text.InputType;
-import android.view.MenuItem;
 import android.view.View;
 import android.widget.*;
 import java.time.LocalDate;
@@ -43,14 +42,6 @@ public class SettingsActivity extends ThemedActivity {
         sv.addView(content);
         setContentView(screen(true, 0, null, null, sv));
         render();
-    }
-
-    @Override public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == android.R.id.home) {
-            finish();
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
     }
 
     private void render() {
@@ -143,7 +134,7 @@ public class SettingsActivity extends ThemedActivity {
     private void checkUpdate() {
         Toast.makeText(this, "確認中…", Toast.LENGTH_SHORT).show();
         Updater.check(this, (latest, ok) -> {
-            if (isFinishing()) return;
+            if (isFinishing() || isDestroyed()) return;
             if (!ok) Toast.makeText(this, "確認できませんでした(通信を確認してください)", Toast.LENGTH_LONG).show();
             else if (latest == null) Toast.makeText(this, "最新のバージョンです", Toast.LENGTH_SHORT).show();
             else Updater.prompt(this, latest);
@@ -165,6 +156,10 @@ public class SettingsActivity extends ThemedActivity {
         if (res != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         if (req == REQ_PHOTO) {
+            if (photoVehicle == null) { // the app was restarted while picking; the editor is gone
+                Toast.makeText(this, "もう一度、車両の編集から写真を選んでください", Toast.LENGTH_LONG).show();
+                return;
+            }
             android.graphics.Bitmap bmp = Avatar.load(getContentResolver(), uri);
             if (bmp == null) Toast.makeText(this, "画像を読み込めませんでした", Toast.LENGTH_SHORT).show();
             else cropPhoto(bmp);
@@ -201,8 +196,9 @@ public class SettingsActivity extends ThemedActivity {
             if (!"CarLog".equals(o.optString("app"))) throw new Exception("not CarLog");
             for (String k : REQUIRED) o.getJSONArray(k);
             if (o.getJSONArray("vehicles").length() == 0) throw new Exception("no vehicles");
+            Store.validate(o);
         } catch (Exception e) {
-            Toast.makeText(this, "MyCarLogのエクスポートファイルではありません", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "読み込めません。MyCarLogのファイルではないか、内容が壊れています", Toast.LENGTH_LONG).show();
             return;
         }
         new AlertDialog.Builder(this)
@@ -303,7 +299,8 @@ public class SettingsActivity extends ThemedActivity {
 
     /** Lets the user pan / zoom the picked photo inside a square window, then keeps that square. */
     private void cropPhoto(android.graphics.Bitmap bmp) {
-        int side = (int) (getResources().getDisplayMetrics().widthPixels * 0.78f);
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        int side = (int) Math.min(dm.widthPixels * 0.78f, dm.heightPixels * 0.5f);
         final CropView crop = new CropView(this, bmp);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -443,7 +440,7 @@ public class SettingsActivity extends ThemedActivity {
         if (edit != null && store.vehicles.size() > 1)
             d.setNeutralButton("削除", (x, w) -> new AlertDialog.Builder(this)
                     .setTitle("「" + edit.name + "」を削除")
-                    .setMessage("この車両の給油・整備の記録もすべて削除されます。元に戻せません。")
+                    .setMessage("この車両の給油・整備・費用の記録もすべて削除されます。元に戻せません。")
                     .setNegativeButton("キャンセル", null)
                     .setPositiveButton("削除", (y, z) -> {
                         store.deleteVehicle(edit.id);
@@ -465,6 +462,11 @@ public class SettingsActivity extends ThemedActivity {
                 if (!t.isEmpty()) cap = Double.parseDouble(t);
             } catch (NumberFormatException ex) {
                 Toast.makeText(this, "タンク容量を正しく入力してください", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (!owned.isChecked() && !acquired[0].isEmpty() && !released[0].isEmpty()
+                    && released[0].compareTo(acquired[0]) < 0) {
+                Toast.makeText(this, "手放した日が購入日より前になっています", Toast.LENGTH_SHORT).show();
                 return;
             }
             v.name = n;

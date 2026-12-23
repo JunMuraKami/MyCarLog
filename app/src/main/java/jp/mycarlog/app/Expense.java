@@ -22,7 +22,7 @@ public class Expense {
     public static Expense fromJson(JSONObject o) throws JSONException {
         Expense e = new Expense();
         e.vehicle = o.optString("vehicle", null);
-        e.date = o.getString("date");
+        e.date = java.time.LocalDate.parse(o.getString("date")).toString(); // throws if malformed
         e.category = o.optString("category", CATEGORIES[CATEGORIES.length - 1]);
         e.cost = o.getDouble("cost");
         e.memo = o.optString("memo", "");

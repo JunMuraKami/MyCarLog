@@ -7,7 +7,6 @@ import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
-import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.*;
@@ -26,6 +25,7 @@ public class LogActivity extends ThemedActivity {
     private int mode;
     private int view = 0; // fuel only: 0 records, 1 monthly totals, 2 yearly totals
     private final List<Button> tabs = new ArrayList<>();
+    private boolean reloadOnReturn;
     private TextView summary;
     private BaseAdapter adapter;
     private final List<Object> shown = new ArrayList<>();
@@ -107,9 +107,11 @@ public class LogActivity extends ThemedActivity {
         TextView empty = new TextView(this);
         empty.setText("記録がありません。下のボタンから追加してください。");
         empty.setPadding(pad, pad, pad, pad);
-        root.addView(empty);
         list.setEmptyView(empty);
-        root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
+        FrameLayout area = new FrameLayout(this); // keeps the add button at the bottom when empty
+        area.addView(empty);
+        area.addView(list);
+        root.addView(area, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         Button add = new Button(this);
         add.setText(mode == MODE_FUEL ? "＋ 給油を記録" : mode == MODE_SERVICE ? "＋ 整備を記録" : "＋ 費用を記録");
@@ -126,24 +128,24 @@ public class LogActivity extends ThemedActivity {
 
         if (mode == MODE_SERVICE)
             setContentView(screen(true, R.drawable.ic_settings, "整備項目の設定",
-                    () -> startActivity(new android.content.Intent(this, ServiceTypesActivity.class)), root));
+                    () -> {
+                        reloadOnReturn = true;
+                        startActivity(new android.content.Intent(this, ServiceTypesActivity.class));
+                    }, root));
         else setContentView(screen(true, 0, null, null, root));
         refresh();
     }
 
-    /** Back from the item settings: reload so the editor offers the changed items. */
+    /**
+     * Back from the item settings: reload so the editor offers the changed items. Not on every
+     * restart: an open editor dialog holds a record of the current store, and would save into nothing.
+     */
     @Override protected void onRestart() {
         super.onRestart();
+        if (!reloadOnReturn) return;
+        reloadOnReturn = false;
         store = new Store(this);
         refresh();
-    }
-
-    @Override public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == android.R.id.home) {
-            finish();
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
     }
 
     private void refresh() {

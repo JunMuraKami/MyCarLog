@@ -3,6 +3,7 @@ package jp.mycarlog.app;
 import android.content.Context;
 import android.content.SharedPreferences;
 import org.json.JSONArray;
+import org.json.JSONObject;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -37,32 +38,17 @@ public class Store {
 
     public Store(Context c) {
         sp = c.getSharedPreferences("carlog", Context.MODE_PRIVATE);
-        try {
-            JSONArray a = new JSONArray(sp.getString("vehicles", "[]"));
-            for (int i = 0; i < a.length(); i++) vehicles.add(Vehicle.fromJson(a.getJSONObject(i)));
-        } catch (Exception ignored) { }
-        try {
-            JSONArray a = new JSONArray(sp.getString("types", "[]"));
-            for (int i = 0; i < a.length(); i++) types.add(ServiceType.fromJson(a.getJSONObject(i)));
-        } catch (Exception ignored) { }
+        load("vehicles", vehicles, Vehicle::fromJson);
+        load("types", types, ServiceType::fromJson);
         if (types.isEmpty()) types.addAll(ServiceType.defaults());
         if (type(Service.OTHER) == null) types.add(new ServiceType(Service.OTHER, 0, 0));
 
         boolean fresh = vehicles.isEmpty();
         if (fresh) vehicles.add(new Vehicle("v1", "マイカー"));
         String first = vehicles.get(0).id;
-        try {
-            JSONArray a = new JSONArray(sp.getString("fills", "[]"));
-            for (int i = 0; i < a.length(); i++) allFills.add(Fill.fromJson(a.getJSONObject(i)));
-        } catch (Exception ignored) { }
-        try {
-            JSONArray a = new JSONArray(sp.getString("services", "[]"));
-            for (int i = 0; i < a.length(); i++) allServices.add(Service.fromJson(a.getJSONObject(i)));
-        } catch (Exception ignored) { }
-        try {
-            JSONArray a = new JSONArray(sp.getString("expenses", "[]"));
-            for (int i = 0; i < a.length(); i++) allExpenses.add(Expense.fromJson(a.getJSONObject(i)));
-        } catch (Exception ignored) { }
+        load("fills", allFills, Fill::fromJson);
+        load("services", allServices, Service::fromJson);
+        load("expenses", allExpenses, Expense::fromJson);
         allExpenses.removeIf(e -> e.vehicle == null);
         // Records from before multi-vehicle support belong to the first vehicle.
         for (Fill f : allFills) if (f.vehicle == null) f.vehicle = first;
@@ -72,6 +58,43 @@ public class Store {
         if (vehicle(vehicleId) == null) vehicleId = first;
         if (fresh && (!allFills.isEmpty() || !allServices.isEmpty())) save();
         else recompute();
+    }
+
+    interface Parser<T> { T parse(JSONObject o) throws Exception; }
+
+    /**
+     * Reads one stored list. A broken record is skipped instead of dropping everything after it,
+     * and the original text is kept under "&lt;key&gt;_broken" because the next save() rewrites the list.
+     */
+    private <T> void load(String key, List<T> out, Parser<T> parser) {
+        String raw = sp.getString(key, "[]");
+        boolean broken = false;
+        try {
+            JSONArray a = new JSONArray(raw);
+            for (int i = 0; i < a.length(); i++) {
+                try {
+                    out.add(parser.parse(a.getJSONObject(i)));
+                } catch (Exception e) {
+                    broken = true;
+                }
+            }
+        } catch (Exception e) {
+            broken = true;
+        }
+        if (broken) sp.edit().putString(key + "_broken", raw).apply();
+    }
+
+    /** Throws if any record of an import file cannot be read. */
+    static void validate(JSONObject o) throws Exception {
+        parseAll(o.getJSONArray("vehicles"), Vehicle::fromJson);
+        parseAll(o.getJSONArray("types"), ServiceType::fromJson);
+        parseAll(o.getJSONArray("fills"), Fill::fromJson);
+        parseAll(o.getJSONArray("services"), Service::fromJson);
+        if (o.has("expenses")) parseAll(o.getJSONArray("expenses"), Expense::fromJson);
+    }
+
+    private static <T> void parseAll(JSONArray a, Parser<T> parser) throws Exception {
+        for (int i = 0; i < a.length(); i++) parser.parse(a.getJSONObject(i));
     }
 
     public void save() {
@@ -286,6 +309,12 @@ public class Store {
         public Service s;
         public int level;      // 0 = ok, 1 = soon, 2 = overdue
         public String detail;  // e.g. "あと 300 km / あと 12日"
+        /** e.g. "ヤリスのワイパー交換が近づいています". */
+        public String title() {
+            return vehicle.name + "の" + s.label()
+                    + (level == 2 ? "の期限が過ぎています" : "が近づいています");
+        }
+
         /** Days until due (negative = overdue); km converted with the car's average km/day. */
         public double daysLeft = Double.MAX_VALUE;
     }

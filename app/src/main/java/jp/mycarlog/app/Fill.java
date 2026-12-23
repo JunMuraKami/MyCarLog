@@ -27,7 +27,7 @@ public class Fill {
     public static Fill fromJson(JSONObject o) throws JSONException {
         Fill f = new Fill();
         f.vehicle = o.optString("vehicle", null);
-        f.date = o.getString("date");
+        f.date = java.time.LocalDate.parse(o.getString("date")).toString(); // throws if malformed
         f.odo = o.getDouble("odo");
         f.liters = o.getDouble("liters");
         f.cost = o.getDouble("cost");
